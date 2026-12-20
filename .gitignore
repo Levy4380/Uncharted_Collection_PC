@@ -52,3 +52,7 @@ captures/
 
 # Graphify (local code graph)
 graphify-out/
+
+# Local launcher state written at runtime (paths and controls of this PC)
+/launcher.json
+/input.ini
