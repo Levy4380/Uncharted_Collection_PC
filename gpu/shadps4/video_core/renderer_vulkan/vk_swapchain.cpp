@@ -119,6 +119,15 @@ bool Swapchain::AcquireNextImage() {
     case vk::Result::eErrorUnknown:
         needs_recreation = true;
         break;
+    case vk::Result::eTimeout:
+    case vk::Result::eNotReady:
+        // The NVIDIA Linux driver gives up on an acquire (despite the endless timeout) while the
+        // window is hidden or minimized, as RecompLauncher's Big Picture mode does to the game.
+        // No image was acquired: the frame is skipped like one lost to a resize.
+        LOG_WARNING(Render_Vulkan, "Swapchain acquire returned {}; skipping the frame",
+                    vk::to_string(result));
+        needs_recreation = true;
+        break;
     default:
         LOG_CRITICAL(Render_Vulkan, "Swapchain acquire returned unknown result {}",
                      vk::to_string(result));

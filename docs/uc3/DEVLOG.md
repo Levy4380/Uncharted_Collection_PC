@@ -4,6 +4,27 @@ Diário do projeto: o que foi feito, o que foi decidido e por quê. Entradas mai
 
 ---
 
+## 2026-12-20 — Linux nativo compila de novo; cache de pipeline binário fora no driver NVIDIA do Linux
+
+- **Crash na inicialização com NVIDIA no Linux** (nativo e pelo Proton). O driver 620.70 do Linux
+  cai dentro do `vkGetPipelineKeyKHR` quando o `InitializePipelineBinaryCache` pede a chave global
+  (create info nulo, que a especificação permite): leitura em 0x10. `vk_instance.cpp` agora deixa o
+  cache de pipeline binário desligado no driver proprietário da NVIDIA no Linux e no Wine (detectado
+  pelo `wine_get_version` do ntdll); o Windows de verdade continua com ele. `GOW3_PIPELINE_BINARIES=1`
+  força ligado.
+- **`ASSERTION: root` no `ingame-shaders.cpp` (issue #32) pelo Proton.** O jogo abre o `bin.psarc`, não
+  acha o `bin/shaders/src/files.json` dentro dele e cai. O arquivo está no psarc (conferido nos dumps da
+  CUSA02320 1.00 e 1.02). No build nativo do Linux, com o mesmo dump, o UC1 passa daí e roda a 50-60
+  FPS: o problema é do caminho Windows/Wine (provável red zone pisada pelo quadro de exceção), não do dump.
+- **Build nativo do Linux voltou a compilar** (Debian 13, GCC 14): `#include <memory>` em
+  `vk_camera_motion.h` e `<cstring>` no avplayer (o libc++ do MSYS2 os trazia de carona); as chamadas
+  em `probe.c` a patches e ganchos escritos só para Windows (EOP tick wait, job spin, câmera do mouse,
+  CB watch, bind retry, TCB) ficaram em `#ifdef _WIN32`; `runtime_guest_*` e `runtime_image_base`
+  definidos também no Linux. O Debian traz fmt 10 e Vulkan-Headers 1.4.309: o build precisa de fmt 11
+  e de headers mais novos (`CMAKE_PREFIX_PATH` e `Vulkan_INCLUDE_DIR` no CMake).
+- Falta no Linux: câmera do mouse do UC1, `GOW3_EOP_TICK_WAIT`, job spin e os outros ganchos que só
+  existem com a API de exceções do Windows.
+
 ## 2026-11-04 — RecompLauncher: controles e resolução sincronizados
 
 - Matheus: no lugar do "Keep current", a página do RecompLauncher e o port deviam mostrar a mesma coisa.

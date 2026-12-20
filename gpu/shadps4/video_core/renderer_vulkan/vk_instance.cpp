@@ -19,6 +19,13 @@
 
 #include <vk_mem_alloc.h>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace Vulkan {
 
 namespace {
@@ -224,6 +231,27 @@ bool PipelineBinaryCacheRequested() {
     const char* setting = std::getenv("GOW3_PIPELINE_BINARIES");
     return !setting || *setting != '0';
 }
+
+/// The NVIDIA driver for Linux (620.70) crashes inside vkGetPipelineKeyKHR when asked for the
+/// global key (a null create info, which the specification allows), both natively and under
+/// Wine/Proton. The Windows driver is not affected, so only the Linux one is left out;
+/// GOW3_PIPELINE_BINARIES=1 still turns the cache on there.
+bool PipelineBinaryCacheBroken(vk::DriverId driver_id) {
+    const char* setting = std::getenv("GOW3_PIPELINE_BINARIES");
+    if (setting && *setting == '1') {
+        return false;
+    }
+    if (driver_id != vk::DriverId::eNvidiaProprietary) {
+        return false;
+    }
+#ifdef _WIN32
+    // Wine's ntdll exports wine_get_version; Windows' does not.
+    const HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    return ntdll && GetProcAddress(ntdll, "wine_get_version");
+#else
+    return true;
+#endif
+}
 }
 
 bool InitializePipelineBinaryCache(vk::Device device, bool supported,
@@ -326,7 +354,12 @@ bool Instance::CreateDevice() {
 
     // Optional
     maintenance_5 = add_extension(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
-    pipeline_binaries = PipelineBinaryCacheRequested() && maintenance_5 &&
+    const bool binaries_broken = PipelineBinaryCacheBroken(driver_id);
+    if (binaries_broken) {
+        LOG_INFO(Render_Vulkan, "Pipeline binary cache off: the NVIDIA Linux driver crashes in "
+                                "vkGetPipelineKeyKHR (GOW3_PIPELINE_BINARIES=1 forces it)");
+    }
+    pipeline_binaries = PipelineBinaryCacheRequested() && !binaries_broken && maintenance_5 &&
         feature_chain.get<vk::PhysicalDeviceMaintenance5FeaturesKHR>().maintenance5 &&
         feature_chain.get<vk::PhysicalDevicePipelineBinaryFeaturesKHR>().pipelineBinaries &&
         add_extension(VK_KHR_PIPELINE_BINARY_EXTENSION_NAME);

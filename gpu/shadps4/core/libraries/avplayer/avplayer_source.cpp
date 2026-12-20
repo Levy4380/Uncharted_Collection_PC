@@ -10,6 +10,7 @@
 #include "core/libraries/videodec/video_utils.h"
 #include "core/memory.h"
 
+#include <cstring>
 #include <magic_enum/magic_enum.hpp>
 
 extern "C" {

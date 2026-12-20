@@ -8,6 +8,7 @@
 #include "core/libraries/avplayer/avplayer_state.h"
 #include "core/libraries/kernel/process.h"
 
+#include <cstring>
 #include <magic_enum/magic_enum.hpp>
 
 namespace Libraries::AvPlayer {

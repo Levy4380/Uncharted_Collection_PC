@@ -1091,8 +1091,8 @@ static void __attribute__((ms_abi)) u1_follow_camera(uint64_t camera, uint64_t u
     u1_follow_weight=1.0f;
     u1_follow_r9b=(int)(*(const uint64_t *)(uintptr_t)(regs+0x18)&0xff);
     if (camera && follow_fast_on()) {
-        const uint64_t block=*(const uint64_t *)(uintptr_t)(regs+0x58);
 #ifdef _WIN32
+        const uint64_t block=*(const uint64_t *)(uintptr_t)(regs+0x58);
         MEMORY_BASIC_INFORMATION info;
         if (block>=0x10000 && VirtualQuery((void *)(uintptr_t)block,&info,sizeof(info)) && info.State==MEM_COMMIT &&
             !(info.Protect&(PAGE_NOACCESS|PAGE_GUARD)) && block+0x20<=(uint64_t)(uintptr_t)info.BaseAddress+info.RegionSize)
@@ -1599,11 +1599,13 @@ static void u1_aim_zoom_log(uint64_t camera, uint64_t block, uint64_t image) {
 /* GOW3_MOUSE_AIM_WATCH=1 (diagnostic, off by default; Windows): for the first 700 ms of aiming, write
  * watchpoints on the aim object's +0x1680 and +0x1830 (on the thread running this update) count who
  * writes them; printed when the window ends. */
+#ifdef _WIN32
 static int aim_watch_on(void) {
     static int on=-1;
     if (on<0) { const char *v=getenv("GOW3_MOUSE_AIM_WATCH"); on=v && v[0]=='1'; if (on) printf("Mouse: U1 aim watch: writers of +0x1680/+0x1830 for 700 ms after aiming starts\n"); }
     return on;
 }
+#endif
 /* GOW3_MOUSE_U1_GUN_LOG=1 (diagnostic, off by default; Fable 2026-10-24): the mounted gun is the aim camera
  * (0xc43b0) updated with no follow camera and the aim button up. Per such update, the state the last one left:
  * +0x1830 heading/pitch, +0x1680 heading, +0x1884, +0x1798, +0x17a0, +0x2950, the right stick the game got,

@@ -1440,6 +1440,9 @@ static uint64_t patch_tcb_loads(const Segment *segments, uint64_t count) {
 }
 #endif
 #ifndef _WIN32
+/* runtime_pad.c reads these on every platform; on Windows they are defined with the game-callback
+   trampolines that fill them in, which the Linux build does not install. */
+volatile uint64_t runtime_guest_rbp, runtime_guest_ret, runtime_image_base, runtime_guest_r14;
 static void fault(int sig, siginfo_t *info, void *context) {
     /* GPU page tracking (write-protected guest pages) is resolved first, except for a speculative
      * read, which gives up instead of waiting for the GPU thread (see vectored_fault). */
@@ -1773,7 +1776,11 @@ void runtime_restart(void) {
     TerminateProcess(GetCurrentProcess(),0);
 #else
     const char *command = getenv("GOW3_RESTART_COMMAND");
-    syscall(SYS_close_range, 3u, ~0u, 0u);
+    /* Close-on-exec, not closed now: the render thread keeps presenting until the exec, and with
+       the GPU and window descriptors already gone its swapchain is lost and the GPU library stops
+       the process (exit 0x17) before the new launch starts (the collection menu's game switch).
+       The exec still releases them all before the new process opens its own. */
+    syscall(SYS_close_range, 3u, ~0u, 4u /* CLOSE_RANGE_CLOEXEC */);
     if (command && *command) {
         puts("Runtime: restarting through GOW3_RESTART_COMMAND");
         execl("/bin/sh", "sh", "-c", command, (char *)NULL);
@@ -2431,22 +2438,22 @@ int main(int argc, char **argv) {
     } else if (gpu_enabled) {
         printf("Game hooks: none for title %s (God of War III cheats and multipliers off)\n", title_id[0] ? title_id : "?");
     }
+#ifdef _WIN32
+    /* These patches and hooks are written against the Windows exception and thread APIs (the
+       block at the top of this file); the Linux build starts the game without them. */
     if (gpu_enabled && getenv("GOW3_EOP_TICK_WAIT") && getenv("GOW3_EOP_TICK_WAIT")[0]=='1')
         patch_eop_tick_wait(size);
     if (gpu_enabled && getenv("GOW3_SCREAM_LOG") && getenv("GOW3_SCREAM_LOG")[0]=='1')
         install_scream_log(size);
     if (gpu_enabled && getenv("GOW3_DC_TRACE") && getenv("GOW3_DC_TRACE")[0]=='1')
         install_dc_trace(size);
-#ifdef _WIN32
     if (gpu_enabled && getenv("GOW3_PLAYER_POS") && getenv("GOW3_PLAYER_POS")[0]=='1')
         install_player_pos(size);
     if (gpu_enabled && getenv("GOW3_DT_SCAN") && getenv("GOW3_DT_SCAN")[0]=='1')
         install_dt_scan(segments, ns);
-#endif
     if ((getenv("GOW3_JOB_SPIN") && getenv("GOW3_JOB_SPIN")[0]) || (getenv("GOW3_JOB_SLEEP") && getenv("GOW3_JOB_SLEEP")[0] == '1'))
         patch_job_spin(size, getenv("GOW3_JOB_SPIN") && getenv("GOW3_JOB_SPIN")[0] ? getenv("GOW3_JOB_SPIN") : NULL,
                        getenv("GOW3_JOB_SLEEP") && getenv("GOW3_JOB_SLEEP")[0] == '1');
-#ifdef _WIN32
     if (getenv("GOW3_CB_WATCH") && getenv("GOW3_CB_WATCH")[0] == '1' && !check_imports) cbw_install(size);
     if (getenv("GOW3_UC1_BIND_RETRY") && getenv("GOW3_UC1_BIND_RETRY")[0] == '1' && !check_imports) ubr_install(size);
     const int res_set = gpu_enabled && getenv("GOW3_UC3_RES") && getenv("GOW3_UC3_RES")[0];
@@ -2466,10 +2473,10 @@ int main(int argc, char **argv) {
         printf("%s resolution: logging the video structure at %#" PRIx64 "\n", res_game, uc_res_struct);
     }
 #endif
+#ifdef _WIN32
     /* ucndc: mouse camera (input.ini with mouse_look=1; GOW3_MOUSE_CAMERA=0 keeps the mouse a stick) */
     if (gpu_enabled && runtime_pad_mouse_camera()) install_game_callbacks(segments, ns, size);
     if (gpu_enabled && runtime_pad_mouse_camera()) install_call98_log(segments, ns, size);
-#ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif
     protect(traps, round_page((import_count + 1) * 32), 5);
