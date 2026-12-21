@@ -88,8 +88,13 @@ def launch_prefix(env):
 
 
 def find_executable(name):
-    """bin/ (packaged), else out/ (built with build.sh)."""
-    for candidate in (PORT / 'bin' / name, PORT / 'out' / name):
+    """GOW3_BIN_DIR (RecompLauncher's setup built it in the game's data folder, ucndc-linux.sh),
+    else bin/ (packaged), else out/ (built with build.sh)."""
+    places = [PORT / 'bin', PORT / 'out']
+    if os.environ.get('GOW3_BIN_DIR'):
+        places.insert(0, Path(os.environ['GOW3_BIN_DIR']))
+    for place in places:
+        candidate = place / name
         if candidate.is_file():
             return candidate
     return None

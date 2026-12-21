@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Uncharted: The Nathan Drake Collection PC (Linux build)",
-  "repo": "zorde23/Uncharted_Collection_PC",
+  "repo": "Levy4380/Uncharted_Collection_PC",
   "game": {
     "kind": "folder",
     "label": "The folder of your own PS4 dump of Uncharted: The Nathan Drake Collection (CUSA02344, CUSA02320, CUSA02826...). The 01.02 update can sit next to it (CUSA02344-UPDATE) or be merged in.",
@@ -25,6 +25,20 @@
       "--game",
       "{game}",
       "uc1"
+    ]
+  },
+  "prepare": {
+    "program": [
+      "setup-linux.sh"
+    ],
+    "args": [
+      "--out",
+      "{data}"
+    ],
+    "label": "Build the game for Linux (several minutes the first time)",
+    "done": [
+      "{data}/bin/gow3-probe",
+      "{data}/build.id"
     ]
   },
   "config": [

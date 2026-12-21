@@ -4,6 +4,27 @@ Diário do projeto: o que foi feito, o que foi decidido e por quê. Entradas mai
 
 ---
 
+## 2026-12-21 — Easy Setup do RecompLauncher no Linux: o build sai do repositório
+
+- **O RecompLauncher agora compila o port no PC do jogador.** `recomplauncher.json` ganhou um
+  `prepare` (`setup-linux.sh --out {data}`, `done`: `{data}/bin/gow3-probe` e `{data}/build.id`): a
+  pasta instalada fica só com as fontes e o build vai para a pasta de dados do jogo, onde o launcher
+  guarda os builds. O contrato da release (entrada da pasta do dump, update em `update`, `start`,
+  saves em `{install}/user/savedata`) não mudou; o `repo` aponta para o fork.
+- `build.sh` aceita `GOW3_BUILD_DIR` (padrão `out/`), sempre entre aspas: a biblioteca do launcher se
+  chama "Recomp Library", com espaço. `run.py` procura os programas primeiro em `GOW3_BIN_DIR`, que o
+  `ucndc-linux.sh` define com `RECOMPLAUNCHER_DATA/bin`; sem ele, o `out/` de sempre.
+- `setup-linux.sh` diz de uma vez o que falta no sistema, compila fmt 11 e põe os Vulkan-Headers
+  1.4.372 que o pacote traz (`third_party/linux-deps`) em `{data}/deps/prefix` (`CMAKE_PREFIX_PATH`),
+  e responde `progress 1 Already built` quando versão e `build.sh` não mudaram. LTO desligado: o LTO
+  do GCC roda make com arquivos no `TMPDIR`, e o espaço em "Recomp Library" quebra esse makefile.
+- `packaging/linux/package_setup.sh` gera `dist/ucndc_pc-<versão>-linux-x86_64.tar.gz` (fontes,
+  submódulos com os patches do fsr-vulkan, fmt e Vulkan-Headers, `VERSION`). Sem "source"/"src" no nome:
+  o launcher ignora pacotes de fontes. Testado extraindo numa pasta com espaço e rodando o passo como o
+  launcher roda: build completo, segunda vez "Already built".
+
+---
+
 ## 2026-12-20 — Linux nativo compila de novo; cache de pipeline binário fora no driver NVIDIA do Linux
 
 - **Crash na inicialização com NVIDIA no Linux** (nativo e pelo Proton). O driver 620.70 do Linux
